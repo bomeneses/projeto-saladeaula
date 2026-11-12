@@ -1,0 +1,15 @@
+# Pastas de compilação do Maven
+target/
+*.class
+
+# Arquivos e pastas do VS Code e IDEs
+.vscode/
+.idea/
+*.iml
+.classpath
+.project
+.settings/
+
+# Arquivos do sistema operacional
+.DS\_Store
+Thumbs.db
