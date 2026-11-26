@@ -5,14 +5,16 @@ import com.jogamp.newt.event.KeyEvent;
 
 /**
  * Gerencia a posição e a rotação da câmera/observador no espaço 3D,
- * aplicando limites físicos (trava de colisão) contra paredes, teto e chão.
+ * com movimentação vetorial fluida (estilo FPS) e limites de colisão ajustados
+ * para permitir aproximação total de todos os elementos (lousa, paredes, chão e teto).
  */
 public class Camera {
 
-    // Coordenadas da câmera no espaço 3D
+    // Coordenadas de translação do mundo no espaço 3D
+    // (posX = -Cx, posY = -Cy, posZ = -Cz)
     private float posX = 0.0f;
-    private float posY = 0.0f;
-    private float posZ = -5.0f;
+    private float posY = 0.4f;   // Altura inicial dos olhos (~1.6m acima do chão)
+    private float posZ = -1.0f;  // Posição inicial no fundo da sala
     private float rotX = 0.0f;
     private float rotY = 0.0f;
 
@@ -28,49 +30,78 @@ public class Camera {
     private boolean keyLeft = false;
     private boolean keyRight = false;
 
-    // Velocidades de movimento e rotação
-    private final float speed = 0.05f;
-    private final float rotSpeed = 2.0f;
+    // Velocidades ajustadas para navegação suave e realista
+    private final float speed = 0.05f;      // Velocidade de caminhada
+    private final float rotSpeed = 0.8f;    // Sensibilidade de rotação suave
 
     /**
-     * Atualiza a posição e rotação da câmera com base nas teclas pressionadas,
-     * aplicando limites físicos para impedir travessia das paredes, teto e chão.
+     * Atualiza a posição e rotação da câmera com base na direção atual da visão.
+     * Controles WASD:
+     *   W -> Avançar na direção da visão (em direção à lousa ao olhar de frente)
+     *   S -> Recuar na direção oposta da visão
+     *   A -> Mover para a esquerda (strafe left)
+     *   D -> Mover para a direita (strafe right)
      */
     public void processarEntrada() {
-        if (keyW) posZ += speed; // Avançar em direção ao quadro
-        if (keyS) posZ -= speed; // Recuar em direção ao fundo
-        if (keyA) posX -= speed; // Mover para esquerda
-        if (keyD) posX += speed; // Mover para direita
-        if (keyQ) posY += speed; // Baixar visão (aproximar do chão)
-        if (keyE) posY -= speed; // Elevar visão (aproximar do teto)
+        // Converte a rotação horizontal (Y) para radianos
+        float radY = (float) Math.toRadians(rotY);
 
-        if (keyLeft)  rotY -= rotSpeed; // Girar visão para esquerda
-        if (keyRight) rotY += rotSpeed; // Girar visão para direita
-        if (keyUp)    rotX -= rotSpeed; // Olhar para cima
-        if (keyDown)  rotX += rotSpeed; // Olhar para baixo
+        // Movimentação vetorial baseada no ângulo da visão
+        if (keyW) {
+            posX += (float) Math.sin(radY) * speed;
+            posZ += (float) Math.cos(radY) * speed;
+        }
+        if (keyS) {
+            posX -= (float) Math.sin(radY) * speed;
+            posZ -= (float) Math.cos(radY) * speed;
+        }
+        // A = Esquerda
+        if (keyA) {
+            posX += (float) Math.cos(radY) * speed;
+            posZ -= (float) Math.sin(radY) * speed;
+        }
+        // D = Direita
+        if (keyD) {
+            posX -= (float) Math.cos(radY) * speed;
+            posZ += (float) Math.sin(radY) * speed;
+        }
 
-        // --- TRAVA DE FRONTEIRA / COLISÃO COM O CÔMODO (Sólidos) ---
-        // Limita o movimento horizontal (Paredes Esquerda e Direita X = -6 a 6)
-        posX = Math.max(-5.0f, Math.min(5.0f, posX));
+        // Elevação vertical (Q = subir em direção ao teto, E = agachar em direção ao chão)
+        if (keyQ) posY -= speed;
+        if (keyE) posY += speed;
 
-        // Limita o movimento vertical (Chão Y = -2.0 e Teto Y = 3.0)
-        posY = Math.max(-2.2f, Math.min(1.2f, posY));
+        // Rotação da visão com as setas (Sensibilidade suave)
+        if (keyLeft)  rotY -= rotSpeed;
+        if (keyRight) rotY += rotSpeed;
+        if (keyUp)    rotX -= rotSpeed;
+        if (keyDown)  rotX += rotSpeed;
 
-        // Limita a profundidade (Parede Frontal Z = -10.0 e Parede Traseira Z = 2.0)
-        posZ = Math.max(-1.2f, Math.min(9.0f, posZ));
+        // Limita a inclinação vertical para a câmera não "girar de ponta-cabeça"
+        rotX = Math.max(-80.0f, Math.min(80.0f, rotX));
+
+        // --- LIMITES DE COLISÃO / FRONTEIRA DA SALA DE AULA ---
+        // Dimensões do ambiente no mundo 3D:
+        // Paredes laterais: X de -6.0 (esquerda) a +6.0 (direita) -> posX de -5.4 a +5.4
+        // Parede frontal (lousa): Z = -10.0 | Parede traseira: Z = +2.0
+        //   -> posZ vai de -1.5 (perto da parede traseira) até +9.4 (bem próximo da lousa!)
+        // Chão: Y = -2.0 | Teto: Y = +3.0
+        //   -> posY vai de -2.4 (perto do teto) até +1.6 (bem próximo do chão)
+        posX = Math.max(-5.4f, Math.min(5.4f, posX));
+        posY = Math.max(-2.4f, Math.min(1.6f, posY));
+        posZ = Math.max(-1.5f, Math.min(9.4f, posZ));
     }
 
     /**
      * Aplica as transformações geométricas da câmera na matriz do OpenGL.
      */
     public void aplicarTransformacao(GL2 gl) {
-        gl.glTranslatef(posX, posY, posZ);
         gl.glRotatef(rotX, 1.0f, 0.0f, 0.0f);
         gl.glRotatef(rotY, 0.0f, 1.0f, 0.0f);
+        gl.glTranslatef(posX, posY, posZ);
     }
 
     /**
-     * Atualiza o estado da tecla usando a sintaxe de rule switch.
+     * Atualiza o estado da tecla usando rule switch (Java 14+).
      */
     public void atualizarTecla(int keyCode, boolean pressionada) {
         switch (keyCode) {
@@ -88,7 +119,7 @@ public class Camera {
         }
     }
 
-    // Getters para consulta de posição e orientação
+    // Getters
     public float getPosX() { return posX; }
     public float getPosY() { return posY; }
     public float getPosZ() { return posZ; }

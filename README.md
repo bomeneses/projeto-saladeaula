@@ -1,6 +1,6 @@
-# 🏫 Projeto Sala de Aula 3D (Computação Gráfica - A3)
+# 🏫 Projeto Sala de Aula 3D
 
-Aplicação gráfica 3D interativa de uma sala de aula desenvolvida em **Java** e **OpenGL (JOGL/NEWT)** para a disciplina de Computação Gráfica e Realidade Virtual (Avaliação A3).
+Aplicação gráfica 3D interativa de uma sala de aula desenvolvida em **Java** e **OpenGL (JOGL/NEWT)** para a disciplina de Computação Gráfica e Realidade Virtual.
 
 ---
 
